@@ -73,6 +73,7 @@ def api_diag_lesson(lesson_id):
     lesson_type / content values for PDF lessons are known.
     """
     import json as _json
+    import tempfile
 
     api = AplusAPI(token=session.get("token", ""))
     out = {"lesson_id": lesson_id,
@@ -117,7 +118,9 @@ def api_diag_lesson(lesson_id):
     out["is_video_lesson_verdict"] = is_video_lesson(lesson.get("lesson_type"))
     out["classify_lesson_verdict"] = classify_lesson(lesson, out.get("link_params_raw"))
 
-    _json.dump(out, open("/tmp/aplus_diag.json", "w"), indent=2, default=str)
+    diag_path = os.path.join(tempfile.gettempdir(), "aplus_diag.json")
+    with open(diag_path, "w", encoding="utf-8") as diag_file:
+        _json.dump(out, diag_file, indent=2, default=str)
     return jsonify(out)
 
 

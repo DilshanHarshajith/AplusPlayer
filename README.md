@@ -85,7 +85,7 @@ CDN-fetching/decrypting/remuxing work to `player/download_engine.py` and
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.10+ (Linux, macOS, or Windows 10/11)
 - `pip install -r requirements.txt`
 - `ffmpeg` (optional) — only used to remux downloaded lessons from `.ts` to
   `.mp4`; without it, downloads are served as raw `.ts` files (playable in
@@ -164,6 +164,37 @@ After logging in you're taken straight to your courses page, where you can:
   on" state are stored per account on the server (the timer itself still needs
   an open tab). Live classes aren't downloadable, so their Download button is
   hidden.
+
+### Windows (native)
+
+The app runs natively on Windows 10/11. From a terminal in the project directory:
+
+```powershell
+py -3 -m pip install -r requirements.txt
+py -3 AplusPlayer.py                          # http://127.0.0.1:5000
+py -3 AplusPlayer.py --host 0.0.0.0 --port 8080 --debug
+```
+
+Notes:
+
+- `python3` in the commands above is the Linux/macOS spelling; Windows uses the
+  `py -3` launcher (or plain `python`, if it points to Python 3.10+). The
+  `#!/usr/bin/env python3` shebang in `AplusPlayer.py` is ignored on Windows, so
+  invoke the file through `py` as shown.
+- `ffmpeg` is optional: download a Windows build, put `ffmpeg.exe` on your
+  `PATH`, and downloads are remuxed to `.mp4`; otherwise they're served as
+  raw `.ts`.
+- State lives in `aplus_state.db` in the project directory. Leave
+  `APLUS_STATE_DB` unset, or set it to a Windows path such as
+  `C:\Users\<you>\aplus_state.db`. The `/data/aplus_state.db` value in
+  `.env.example` is for Docker only.
+- **Gunicorn, `wsgi.py`, and the systemd/Docker instructions below are
+  Unix-only** (gunicorn needs `os.fork`). For a local Windows instance, use the
+  Flask server above. For a production Windows service, use a Windows-compatible
+  WSGI server such as `waitress`:
+  `py -3 -m pip install waitress` then
+  `py -3 -m waitress --listen=0.0.0.0:5000 wsgi:app`, managed by e.g. Task
+  Scheduler or a Windows service wrapper.
 
 ## Running as a multi-user web service
 
