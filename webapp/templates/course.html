@@ -426,8 +426,8 @@ window.toggleGroupHidden = function(group) {
     renderFilteredLessons();
 };
 
-// Hide (or restore) watched lessons for the whole app; the choice persists in
-// localStorage so it survives a reload.
+// Hide (or restore) watched lessons for the whole app; the choice is saved
+// per account on the server, so it follows you across browsers and devices.
 window.toggleHideWatched = function(checked) {
     hideWatched = !!checked;
     AplusPlayer.setHideWatched(hideWatched);

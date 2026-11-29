@@ -25,9 +25,13 @@ Namespaces::
     progress:<user>:<lesson>   -> JSON: download progress dict
     cancel:<user>:<lesson>     -> "1"/"0": download-cancel flag
     timestamps:<user>:<lesson> -> JSON: array of timestamp objects
+    pref:<len>:<user>:<key>    -> JSON: one browser preference (watched flags,
+                                  hidden courses, resume positions, etc.)
 
-The callers (lessons, downloads, proxy blueprints) pass the logged-in user
-(``session["mobile"]``) explicitly; this module never touches Flask.
+The callers (lessons, downloads, proxy, preferences blueprints) pass the
+logged-in user (``session["mobile"]``) explicitly; this module never touches
+Flask. Preferences get one row *per key* so concurrent updates from different
+devices can't clobber unrelated settings.
 """
 import json
 import os
@@ -215,6 +219,65 @@ def delete_timestamp(user, lesson_id, timestamp_id: str):
         put_timestamps(user, lesson_id, timestamps)
         return True
     return False
+
+
+# ---------------------------------------------------------------------------
+# User preferences (formerly browser localStorage)
+# ---------------------------------------------------------------------------
+
+def _pref_prefix(user: str) -> str:
+    # Length-prefix the account so one user can never match another whose
+    # identifier happens to start with the same characters.
+    return f"pref:{len(user)}:{user}:"
+
+
+def get_preferences(user: str) -> dict:
+    """Return every stored preference for a user as ``{key: value}``.
+
+    An empty dict means this account has never saved preferences (or they
+    were all reset), which lets the browser decide whether to import any
+    legacy localStorage data.
+    """
+    prefix = _pref_prefix(user)
+    conn = _connect()
+    try:
+        cur = conn.execute(
+            "SELECT key, value FROM kv WHERE substr(key, 1, ?) = ?",
+            (len(prefix), prefix),
+        )
+        result = {}
+        for key, value in cur.fetchall():
+            try:
+                result[key[len(prefix):]] = json.loads(value)
+            except (TypeError, ValueError):
+                continue
+        return result
+    finally:
+        conn.close()
+
+
+def put_preferences(user: str, values: dict):
+    """Persist one row per preference key (atomic, last write wins per key).
+
+    Keeping each key in its own row means two devices updating different
+    settings at the same time don't overwrite each other's changes.
+    """
+    if not values:
+        return
+    prefix = _pref_prefix(user)
+    now = time.time()
+    conn = _connect()
+    try:
+        for key, value in values.items():
+            conn.execute(
+                "INSERT INTO kv(key, value, updated_at) VALUES(?, ?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET "
+                "  value=excluded.value, updated_at=excluded.updated_at",
+                (prefix + key, json.dumps(value), now),
+            )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 # Ensure the schema exists the first time this module is imported.

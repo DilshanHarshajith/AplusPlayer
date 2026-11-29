@@ -11,7 +11,8 @@ imports Flask.
   lessons.py     lesson page, lesson details, playback prepare
   downloads.py   streamed lesson download + progress/cancel API
   proxy.py       HLS playlist/segment proxy for the browser player
-  store.py       shared in-memory session + download-progress state
+  preferences.py per-account UI preferences (server-side localStorage replacement)
+  store.py       shared SQLite session / progress / preference state
   decorators.py  login_required_page / login_required_api guards
   errors.py      404/500 handlers
 """
@@ -36,14 +37,19 @@ def create_app():
     app.template_folder = os.path.join(base_dir, "templates")
     app.static_folder = os.path.join(base_dir, "static")
 
-    from . import auth, courses, downloads, errors, lessons, proxy
+    from . import auth, courses, downloads, errors, lessons, preferences, proxy
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(courses.bp)
     app.register_blueprint(lessons.bp)
     app.register_blueprint(downloads.bp)
+    app.register_blueprint(preferences.bp)
     app.register_blueprint(proxy.bp)
     errors.register(app)
+
+    # Inject the current account's preferences into every rendered page so
+    # browser scripts can hydrate synchronously, before their own inline code.
+    app.context_processor(preferences.inject_preferences)
 
     return app
 

@@ -31,6 +31,12 @@
         <p>Unofficial Aplus Player - For personal use with your own paid account</p>
     </footer>
 
+    {# Server-side preferences are injected before main.js so every helper can read them synchronously. #}
+    <script>
+        window.APLUS_USER_KEY = {{ aplus_user_key|tojson }};
+        window.APLUS_PREFS = {{ aplus_preferences|tojson }};
+        window.APLUS_PREFS_HAS_DATA = {{ aplus_preferences_has_data|tojson }};
+    </script>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>

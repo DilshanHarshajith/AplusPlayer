@@ -133,18 +133,19 @@ After logging in you're taken straight to your courses page, where you can:
 - Hide a course from the courses menu with the small **✕** button in the
   top-right corner of its card. Use **Hidden courses (N)** at the top of the
   page to see what's hidden and unhide individual courses (or all of them).
-  This is a browser-local display preference — nothing changes on the server.
+  This display preference is saved per account on the server.
 - Hide lesson categories on a course page by right-clicking a category chip.
   The chip stays visible but blurred, while every video in that category is
   removed from the list. Right-click again to restore it; hidden categories are
-  remembered per course in the browser's `localStorage`.
+  remembered per course per account on the server.
 - Tick "Hide watched" in the course filters to leave out lessons you've marked
-  as watched. The choice is remembered in the browser's `localStorage`.
+  as watched. The choice is remembered per account on the server.
 - Type text into **Add title text...** (for example `විභාග ගැටලු`) and press
   Enter: each phrase becomes a chip, and you can add as many as you like.
   Adding a chip does not hide anything by itself — right-click it to hide or
   unhide matching lessons in both tabs (blurred = hiding). Use the chip's
-  **× Remove** button to delete a phrase. Chips are remembered in `localStorage`.
+  **× Remove** button to delete a phrase. Chips are remembered per account on
+  the server.
 - **Live / Zoom classes** live in their own **Live** tab; the **Recordings**
   tab contains only recorded lessons. Zoom classes carry status chips (LIVE
   NOW, starting soon, today / upcoming) and open a countdown with a
@@ -153,14 +154,16 @@ After logging in you're taken straight to your courses page, where you can:
   lessons instead play their unencrypted HLS stream directly in the player.
   **Hide old live classes** on the Live tab removes classes whose title date
   has passed (or, for undated titles, whose course month is before this month).
-  Classes with no date at all stay visible. It's remembered in `localStorage`.
+  Classes with no date at all stay visible. It's remembered per account on the
+  server.
   If the start time isn't in the lesson title, **Set start time**
-  lets you enter it locally —
+  lets you enter it in your local time —
   optionally as the default for all live classes. **Remind me** schedules a
   browser notification 10 minutes before class; a tab of the app must stay
   open because there is no push server. Times, reminders, and the "reminder
-  on" state live in the browser's `localStorage`. Live classes aren't
-  downloadable, so their Download button is hidden.
+  on" state are stored per account on the server (the timer itself still needs
+  an open tab). Live classes aren't downloadable, so their Download button is
+  hidden.
 
 ## Running as a multi-user web service
 
@@ -243,7 +246,17 @@ the public network. The app binds `0.0.0.0:5000` by default (`GUNICORN_BIND`).
   keep those unset on a shared instance.
 - **State is user-scoped.** The store keys everything by
   `<namespace>:<user>:<lesson>`, so two users watching the *same* lesson never
-  clobber each other's session or download progress.
+  clobber each other's session or download progress. UI preferences use
+  `pref:<len>:<user>:<key>` rows instead of the lesson suffix.
+- **Preferences follow the account.** Watched lessons, per-file read flags,
+  hidden courses/categories, title-hide chips, hide-watched / hide-old-live
+  switches, video resume positions, live start times and reminders are read
+  from SQLite on every page load (`GET /api/preferences`) and written back in
+  small batches (`POST /api/preferences`). They work across browsers and
+  devices; devices that were already open pick up changes when refocused (the
+  page shows a prompt to reload). Existing `localStorage` values are imported
+  once per account on first use. `localStorage` is kept only as an offline
+  mirror, not as the source of truth.
 - **State is worker-safe & durable.** SQLite in WAL mode with a busy timeout is
   shared by every gunicorn worker, and the DB file persists across restarts
   (mount it on a volume in Docker).
