@@ -5,6 +5,39 @@ Flask web app. Built for **personal use with your own paid account** — it
 authenticates as you, requests only what your token authorizes, and enforces
 every server-side rule the official app does.
 
+## What's different from the official site
+
+Things you'll notice as you use the app:
+
+- **Download lessons** — save a video as `.mp4` (or `.ts`) in the quality you
+  choose, with a progress bar and a Cancel button. You can start a download
+  straight from the course list, without opening the lesson first.
+- **Hide a course** — click the **✕** on its card. Hidden courses can be brought
+  back from **Hidden courses (N)** at the top of the page.
+- **Hide a whole category** — right-click a category chip on a course page to
+  hide all lessons in it; right-click again to restore them.
+- **Hide lessons by title** — type a phrase into **Add title text...** and press
+  Enter, then right-click its chip to hide or unhide matching lessons.
+- **Hide watched lessons** — tick **Hide watched** to remove lessons you've
+  already finished. Use the checkbox on a card or in the player to mark one as
+  watched.
+- **More ways to find things** — year, month, and category filters, lessons
+  grouped by month, and a separate **Live** tab for live/Zoom classes with a
+  **Hide old live classes** switch. Purchase-locked lessons are left out.
+- **Better video controls** — pick a quality, change speed from 0.5× to 4×,
+  use keyboard shortcuts (Space, F, ↑/↓, T), and resume automatically where you
+  left off.
+- **Timestamps** — add a note and color at any point in a video, edit or delete
+  them later, and click one to jump straight back to that moment.
+- **File lessons** — PDFs and other attachments open in the browser with a tab
+  for each file, a "mark as read" checkbox per file, and a download button for
+  each one.
+- **Settings follow your account** — hidden courses, hidden categories, hidden
+  title phrases, watched and read state, and playback positions are saved for
+  your account, so they're there when you use another browser or device.
+- **Use it anywhere** — it runs in a normal web browser on Linux, macOS,
+  Windows, and phones/tablets, not only in the official desktop app.
+
 ## How it works
 
 The official app is an Electron shell whose remote renderer talks to a
@@ -148,22 +181,23 @@ After logging in you're taken straight to your courses page, where you can:
   the server.
 - **Live / Zoom classes** live in their own **Live** tab; the **Recordings**
   tab contains only recorded lessons. Zoom classes carry status chips (LIVE
-  NOW, starting soon, today / upcoming) and open a countdown with a
-  **Get Zoom link** button, which asks the vendor for your personal join URL
-  (the same "Get Link" flow the official site uses). Vendor `LIVE_STREAM`
-  lessons instead play their unencrypted HLS stream directly in the player.
+  NOW, starting soon, today / upcoming). The **Get Zoom link** button tries to
+  obtain your personal join URL using the same "Get Link" flow as the official
+  site, but the vendor may not return one; it reports an error in that case.
+  Vendor `LIVE_STREAM` lessons instead play their unencrypted HLS stream
+  directly in the player.
   **Hide old live classes** on the Live tab removes classes whose title date
   has passed (or, for undated titles, whose course month is before this month).
   Classes with no date at all stay visible. It's remembered per account on the
   server.
-  If the start time isn't in the lesson title, **Set start time**
-  lets you enter it in your local time —
-  optionally as the default for all live classes. **Remind me** schedules a
-  browser notification 10 minutes before class; a tab of the app must stay
-  open because there is no push server. Times, reminders, and the "reminder
-  on" state are stored per account on the server (the timer itself still needs
-  an open tab). Live classes aren't downloadable, so their Download button is
-  hidden.
+  Countdowns and the **Set start time** / **Remind me** controls only appear for
+  titles with a full `YYYY-MM-DD` date. When available, **Set start time** lets
+  you enter the time in your local time — optionally as the default for all
+  live classes — and **Remind me** schedules a browser notification 10 minutes
+  before class; a tab of the app must stay open because there is no push
+  server. Times and reminders are stored per account on the server, but the
+  timer itself still needs an open tab. Live classes aren't downloadable, so
+  their Download button is hidden.
 
 ### Windows (native)
 
