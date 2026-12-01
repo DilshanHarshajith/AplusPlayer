@@ -73,7 +73,19 @@ either:
 
 ```
 AplusPlayer.py      entrypoint — python3 AplusPlayer.py [--host] [--port] [--debug]
+desktop_main.py     entrypoint for the native desktop app / PyInstaller build
 requirements.txt
+requirements-desktop.txt
+
+desktop/                   native desktop wrapper (same Flask app, no rewrite)
+├── launcher.py            starts a loopback WSGI server + pywebview window
+├── server.py              threaded local server with readiness/shutdown
+├── paths.py               per-user data dir, persisted secret, state migration
+├── build.py               PyInstaller build helper (Linux / Windows)
+├── build_deb.py           builds a Debian/Ubuntu .deb from the Linux binary
+├── install-linux.sh       user-level installer for the Linux tar.gz
+└── assets/AplusPlayer.svg desktop icon
+.github/workflows/build-desktop.yml   builds and publishes releases on tag push
 
 player/                 lesson processing + site/API interaction — no Flask
 ├── __init__.py
@@ -115,6 +127,83 @@ particular are now thin HTTP wrappers — they handle routing, auth, request/
 response objects, and progress polling, but delegate all the actual
 CDN-fetching/decrypting/remuxing work to `player/download_engine.py` and
 `player/streaming.py`.
+
+## Desktop app (Linux / Windows)
+
+The web UI can also run as a standalone desktop application. A small wrapper
+starts the unchanged Flask app on a random loopback-only port and shows it in
+a native window (pywebview). Nothing is exposed to your LAN: only the local
+machine can reach the server.
+
+Run it from source:
+
+```bash
+pip install -r requirements-desktop.txt
+python3 desktop_main.py                 # native window
+python3 desktop_main.py --print-url     # window + show the local URL
+python3 desktop_main.py --no-window     # open in your browser instead
+```
+
+On Linux the packaged build bundles the Qt/WebEngine backend, so no extra
+system GTK/WebKit packages are needed. With a source checkout, pywebview uses
+whatever backend is installed; `pywebview[qt]` supplies one. On Windows the
+native window needs the Edge WebView2 runtime (preinstalled on Windows 11 and
+most Windows 10 installs). If no WebView runtime can start, the launcher
+prints a warning and opens the UI in your default browser instead.
+
+Build a local binary for the current OS:
+
+```bash
+python3 -m pip install -r requirements-desktop.txt
+python3 desktop/build.py --no-seed-state          # single file in dist/desktop/
+python3 desktop/build.py --onedir --no-seed-state # folder build
+python3 desktop/build.py --no-seed-state --deb    # also build a .deb (Linux)
+```
+
+The build helper bundles `webapp/templates`, `webapp/static`, the Python
+packages, and the WebView backend. Add `--seed-state-db path/to/aplus_state.db`
+to bake saved preferences into a **private** build for your own machine; the
+default is to import a local state DB if one exists, so always pass
+`--no-seed-state` for binaries you intend to share. PyInstaller cannot
+cross-compile — build Linux on Linux and Windows on Windows. The `.deb` uses
+the tag name as its version (leading `v` removed); override it locally with
+`--deb-version 1.2.3`. It installs to `/usr/share/AplusPlayer`, adds an
+`/usr/bin/AplusPlayer` symlink, and registers a desktop launcher and icon.
+
+State (SQLite store, session secret, optional `.env` credentials, and WebView
+storage) lives outside the executable in `%APPDATA%\AplusPlayer` on Windows and
+`$XDG_DATA_HOME/AplusPlayer` (or `~/.local/share/AplusPlayer`) on Linux, so it
+survives upgrades. Override it with `APLUS_DESKTOP_DATA_DIR`. On first run,
+saved preferences are imported from `data/aplus_state.db` / `aplus_state.db`
+(or `APLUS_DESKTOP_IMPORT_DB`).
+
+### Automatic tag builds
+
+Pushing any tag runs `.github/workflows/build-desktop.yml`, which builds both
+targets, uploads the archives as workflow artifacts, and attaches them to the
+tag's GitHub Release:
+
+- `AplusPlayer-linux-x86_64.tar.gz` — the binary plus `install.sh`, which
+  installs it under `~/.local/share/AplusPlayer` and creates a desktop launcher
+- `aplusplayer_<version>_amd64.deb` — system-wide Debian/Ubuntu package
+- `AplusPlayer-windows-x86_64.zip` — `AplusPlayer.exe`
+
+```bash
+# Linux, option 1: .deb (system-wide)
+sudo apt install ./aplusplayer_1.2.3_amd64.deb
+
+# Linux, option 2: user-level install from the tarball
+tar -xzf AplusPlayer-linux-x86_64.tar.gz
+cd dist/desktop   # or wherever you extracted it
+./install.sh
+```
+
+On Windows, extract the ZIP and run `AplusPlayer.exe`. If the WebView2 runtime
+is missing, Windows will prompt you to install it (or the app opens in your
+browser).
+
+Release builds always use `--no-seed-state`, so they contain no local account
+data. The workflow can also be triggered manually from the Actions tab.
 
 ## Requirements
 

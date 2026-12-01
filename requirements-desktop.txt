@@ -1,0 +1,6 @@
+# Desktop wrapper build/runtime dependencies (on top of the web app).
+-r requirements.txt
+
+pyinstaller>=6.0
+pywebview>=6.0; sys_platform != 'linux'
+pywebview[qt]>=6.0; sys_platform == 'linux'

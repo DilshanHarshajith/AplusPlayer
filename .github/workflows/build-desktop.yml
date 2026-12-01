@@ -1,0 +1,103 @@
+name: Build desktop app
+
+# Every pushed tag produces installable Linux and Windows builds and attaches
+# them to that tag's GitHub Release. Manual runs are handy for testing.
+on:
+  push:
+    tags:
+      - '*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux
+            target: Linux
+          - os: windows-latest
+            name: windows
+            target: Windows
+    steps:
+      - name: Check out the tagged source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-desktop.txt
+
+      - name: Build with PyInstaller
+        # --no-seed-state is important: local preference databases must never
+        # be baked into a public release artifact.
+        run: python desktop/build.py --target ${{ matrix.target }} --no-seed-state --clean
+
+      - name: Build .deb (Linux)
+        if: matrix.name == 'linux'
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python desktop/build_deb.py --binary dist/desktop/AplusPlayer \
+            --version "$version" --output-dir dist/desktop
+
+      - name: Package (Linux)
+        if: matrix.name == 'linux'
+        shell: bash
+        run: |
+          cd dist/desktop
+          # The build-time .desktop file points at this runner's checkout path;
+          # install.sh generates a correct launcher on the user's machine.
+          rm -f AplusPlayer.desktop
+          cp ../../desktop/install-linux.sh ./install.sh
+          chmod +x install.sh
+          tar -czf AplusPlayer-linux-x86_64.tar.gz AplusPlayer install.sh
+
+      - name: Package (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: >
+          Compress-Archive
+          -Path dist/desktop/AplusPlayer.exe
+          -DestinationPath dist/desktop/AplusPlayer-windows-x86_64.zip
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aplusplayer-${{ matrix.name }}
+          path: |
+            dist/desktop/AplusPlayer-linux-x86_64.tar.gz
+            dist/desktop/AplusPlayer-windows-x86_64.zip
+            dist/desktop/*.deb
+          if-no-files-found: error
+
+  release:
+    name: Publish release assets
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Attach assets to the tag's release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
