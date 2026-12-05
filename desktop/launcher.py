@@ -49,6 +49,11 @@ def _open_window(server: LocalServer, data_dir: str, debug: bool) -> bool:
         print(f"[!] pywebview is unavailable ({exc}).", file=sys.stderr)
         return False
 
+    # pywebview cancels downloads unless this is enabled. With it on, the Qt
+    # and WebView2 backends both show a native "Save as" dialog, so the user
+    # chooses where lesson downloads go instead of losing them silently.
+    webview.settings["ALLOW_DOWNLOADS"] = True
+
     try:
         window = webview.create_window(
             "Aplus Player", server.url,

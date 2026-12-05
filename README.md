@@ -151,6 +151,11 @@ native window needs the Edge WebView2 runtime (preinstalled on Windows 11 and
 most Windows 10 installs). If no WebView runtime can start, the launcher
 prints a warning and opens the UI in your default browser instead.
 
+Lesson downloads in the desktop app open a native **Save as** dialog (Windows
+and Linux). Pick the destination there — the Windows dialog starts in your
+Downloads folder. Downloads are disabled by default in pywebview, so the
+wrapper explicitly enables them.
+
 Build a local binary for the current OS:
 
 ```bash

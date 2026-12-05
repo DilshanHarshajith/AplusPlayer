@@ -26,6 +26,11 @@ _DEPENDS = (
     "libglib2.0-0 | libglib2.0-0t64, libnss3, libxkbcommon0, "
     "libxkbcommon-x11-0, libx11-6, libxcb1, libxcomposite1, "
     "libxdamage1, libxrandr2, libxi6, libxtst6, libdrm2, libgbm1, "
+    # Qt's xcb platform plugin and QtWebEngine need these explicitly; a
+    # clean Debian/Ubuntu install does not otherwise bring in libEGL.
+    "libegl1, libgl1, libxcb-cursor0, libxcb-icccm4, libxcb-image0, "
+    "libxcb-keysyms1, libxcb-render-util0, libxcb-shape0, libxcb-util1, "
+    "libxcb-xkb1, "
     "libasound2 | libasound2t64, libcups2 | libcups2t64, "
     "libatk-bridge2.0-0 | libatk-bridge2.0-0t64"
 )
