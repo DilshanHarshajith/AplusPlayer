@@ -721,10 +721,21 @@ async function downloadLesson() {
                 if (progressFill) progressFill.style.width = `${progress}%`;
                 if (progressText) progressText.textContent = progressData.message || `Downloading... ${progress}%`;
                 
-                if (progressData.status === 'completed' || progressData.status === 'sending') {
+                if (progressData.status === 'completed') {
                     clearInterval(downloadProgressInterval);
                     if (downloadSimulationInterval) clearInterval(downloadSimulationInterval);
-                    if (progressText) progressText.textContent = 'Download complete! Saving file...';
+                    if (progressText) progressText.textContent = 'Download complete!';
+                    setTimeout(() => {
+                        progressDiv.classList.add('hidden');
+                        downloadBtn.disabled = false;
+                        downloadBtn.textContent = 'Download Lesson';
+                    }, 3000);
+                } else if (progressData.status === 'cancelled') {
+                    clearInterval(downloadProgressInterval);
+                    if (downloadSimulationInterval) clearInterval(downloadSimulationInterval);
+                    progressDiv.classList.add('hidden');
+                    downloadBtn.disabled = false;
+                    downloadBtn.textContent = 'Download Lesson';
                 }
             } catch (e) {
                 console.error('Progress check error:', e);
@@ -769,50 +780,25 @@ async function downloadLesson() {
             };
         }
         
-        // Start the download after progress polling is set up
-        const downloadResponse = await fetch(`/api/lesson/${lessonId}/download`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ quality: downloadQuality })
-        });
+        // Hand the transfer to the native download manager by navigating a
+        // hidden iframe to the endpoint. The response is an attachment, so
+        // the desktop window shows its "Save as" dialog and streams straight
+        // to disk. Buffering it with fetch()+blob() exhausts the WebView2
+        // renderer on large videos and silently loses the download.
+        startNativeDownload(
+            `/api/lesson/${lessonId}/download?quality=${encodeURIComponent(downloadQuality)}`
+        );
         
-        if (!downloadResponse.ok) {
-            const data = await downloadResponse.json();
-            clearInterval(downloadProgressInterval);
-            if (downloadSimulationInterval) clearInterval(downloadSimulationInterval);
-            errorDiv.textContent = data.error || 'Failed to start download';
-            errorDiv.classList.remove('hidden');
-            progressDiv.classList.add('hidden');
-            downloadBtn.disabled = false;
-            downloadBtn.textContent = 'Download Lesson';
-            return;
-        }
-        
-        // Wait for the download to complete
-        const contentType = downloadResponse.headers.get('Content-Type') || 'video/mp4';
-        const extension = contentType.includes('mp4') ? '.mp4' : '.ts';
-        
-        const blob = await downloadResponse.blob();
-        if (downloadProgressInterval) clearInterval(downloadProgressInterval);
-        if (downloadSimulationInterval) clearInterval(downloadSimulationInterval);
-        
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${lessonId}${extension}`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-        
-        progressDiv.classList.add('hidden');
-        downloadBtn.textContent = 'Download Complete';
+        // The iframe owns the request from here. Progress polling (already
+        // running above) clears the intervals and resets the button when the
+        // server reports completion or an error.
+        downloadBtn.textContent = 'Download started';
         setTimeout(() => {
-            downloadBtn.disabled = false;
-            downloadBtn.textContent = 'Download Lesson';
-        }, 3000);
+            if (downloadBtn.disabled) {
+                downloadBtn.disabled = false;
+                downloadBtn.textContent = 'Download Lesson';
+            }
+        }, 4000);
         
     } catch (error) {
         console.error('Download error:', error);
@@ -824,6 +810,22 @@ async function downloadLesson() {
         downloadBtn.disabled = false;
         downloadBtn.textContent = 'Download Lesson';
     }
+}
+
+// Navigate a hidden iframe at an attachment URL so the native WebView (Qt,
+// WebKitGTK or WebView2) downloads it to disk. Unlike fetch()+blob(), this
+// never holds the whole file in JavaScript memory.
+function startNativeDownload(url) {
+    const frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    frame.src = url;
+    document.body.appendChild(frame);
+    // Downloads can take a long time; only clean the frame up long after
+    // the server-side transfer has certainly finished.
+    setTimeout(() => {
+        if (frame.parentNode) frame.parentNode.removeChild(frame);
+    }, 6 * 60 * 60 * 1000);
+    return frame;
 }
 
 async function promptForDownloadQuality() {

@@ -8,7 +8,7 @@ from player.api import AplusAPI
 
 bp = Blueprint("auth", __name__)
 
-_ENV_FILE = os.path.join(
+_ENV_FILE = os.environ.get("APLUS_ENV_FILE") or os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"
 )
 

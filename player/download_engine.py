@@ -8,11 +8,11 @@ this as a streamed HTTP response with live progress polling and
 cancellation, via the `on_progress` / `is_cancelled` callbacks below.
 """
 import os
-import shutil
 import subprocess
 import sys
 
 from .crypto import aes_cbc_decrypt
+from .ffmpeg import find_ffmpeg
 
 
 def decrypt_segment(sess, raw: bytes, iv: bytes) -> bytes:
@@ -61,12 +61,19 @@ def download_and_remux(sess, seg_paths, iv: bytes, temp_ts: str, temp_mp4: str,
                 message="Processing video file...")
 
     final_file = temp_ts
-    ffmpeg_path = shutil.which("ffmpeg")
+    ffmpeg_path = find_ffmpeg()
     if ffmpeg_path:
         on_progress(progress=92, message="Converting to MP4...")
+        run_kwargs = {}
+        # A windowed Windows build must not flash a console window for ffmpeg.
+        if sys.platform == "win32" and hasattr(subprocess, "CREATE_NO_WINDOW"):
+            run_kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
         result = subprocess.run(
-            [ffmpeg_path, "-y", "-i", temp_ts, "-c", "copy", temp_mp4],
-            capture_output=True, text=True, check=False)
+            [ffmpeg_path, "-y", "-i", temp_ts,
+             "-c", "copy", "-movflags", "+faststart", temp_mp4],
+            capture_output=True, text=True,
+            encoding="utf-8", errors="replace", check=False,
+            **run_kwargs)
         if result.returncode == 0 and os.path.exists(temp_mp4):
             final_file = temp_mp4
             on_progress(progress=95)

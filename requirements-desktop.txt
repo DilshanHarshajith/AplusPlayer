@@ -1,0 +1,9 @@
+# Desktop wrapper build/runtime dependencies (on top of the web app).
+-r requirements.txt
+
+pyinstaller>=6.0
+pywebview>=6.0; sys_platform != 'linux'
+pywebview[qt]>=6.0; sys_platform == 'linux'
+# Windows has no system ffmpeg; bundle a small static build so lesson
+# downloads are remuxed to MP4 instead of being delivered as raw .ts.
+imageio-ffmpeg>=0.5.1; sys_platform == 'win32'

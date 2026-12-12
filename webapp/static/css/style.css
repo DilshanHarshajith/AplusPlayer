@@ -55,6 +55,14 @@ body {
     text-decoration: none;
     font-size: 1.5rem;
     font-weight: bold;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.nav-brand-icon {
+    width: 32px;
+    height: 32px;
 }
 
 .nav-links {

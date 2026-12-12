@@ -3,5 +3,9 @@ pycache/
 .*
 !.env.example
 !.dockerignore
+!.github/
 aplus_state.db
 aplus_state.db-*
+dist/
+build/
+*.spec

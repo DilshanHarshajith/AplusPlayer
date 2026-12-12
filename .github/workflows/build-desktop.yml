@@ -1,0 +1,157 @@
+name: Build desktop app
+
+# Every pushed tag produces installable Linux and Windows builds and attaches
+# them to that tag's GitHub Release. Manual runs are handy for testing.
+on:
+  push:
+    tags:
+      - '*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux
+            target: Linux
+          - os: windows-latest
+            name: windows
+            target: Windows
+    steps:
+      - name: Check out the tagged source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-desktop.txt
+
+      - name: Build with PyInstaller
+        # --no-seed-state is important: local preference databases must never
+        # be baked into a public release artifact.
+        run: python desktop/build.py --target ${{ matrix.target }} --no-seed-state --clean
+
+      - name: Build .deb (Linux, thin system WebKitGTK package)
+        if: matrix.name == 'linux'
+        shell: bash
+        run: |
+          # Tags look like v1.2.3; manual runs use the branch name, which is
+          # not a valid Debian version, so fall back to 0.0.0.
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.0.0"
+          fi
+          # Thin by default: a few hundred KB and uses the distro's WebKitGTK.
+          python desktop/build_deb.py \
+            --version "$version" --output-dir dist/desktop
+
+      - name: Package (Linux)
+        if: matrix.name == 'linux'
+        shell: bash
+        run: |
+          cd dist/desktop
+          # The build-time .desktop file points at this runner's checkout path;
+          # install.sh generates a correct launcher on the user's machine.
+          rm -f AplusPlayer.desktop
+          cp ../../desktop/install-linux.sh ./install.sh
+          # Same black-and-white "A+" logo as the Windows/macOS icons: the
+          # scalable SVG plus a PNG fallback that install.sh also accepts.
+          cp ../../desktop/assets/AplusPlayer.svg ./AplusPlayer.svg
+          cp ../../desktop/assets/icon.png ./icon.png
+          chmod +x install.sh
+          tar -czf AplusPlayer-linux-x86_64.tar.gz \
+            AplusPlayer install.sh AplusPlayer.svg icon.png
+
+      - name: Smoke test (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        # Regression guard for the "_MEI / Failed to load Python DLL" launch
+        # failure: boot the packaged exe headlessly and require the local
+        # server to answer HTTP before shipping it.
+        run: |
+          $exe = Resolve-Path dist/desktop/AplusPlayer/AplusPlayer.exe
+          $urlFile = Join-Path $env:APPDATA 'AplusPlayer/desktop-url.txt'
+          $logFile = Join-Path $env:APPDATA 'AplusPlayer/AplusPlayer.log'
+          Remove-Item $urlFile -ErrorAction SilentlyContinue
+          $proc = Start-Process $exe -ArgumentList '--no-window' -PassThru
+          try {
+            $url = $null
+            $response = $null
+            for ($i = 0; $i -lt 60 -and -not $url; $i++) {
+              Start-Sleep -Seconds 1
+              if (Test-Path $urlFile) { $url = (Get-Content $urlFile -Raw).Trim() }
+              if ($proc.HasExited) { throw "AplusPlayer.exe exited early (code $($proc.ExitCode))" }
+            }
+            if (-not $url) { throw 'AplusPlayer.exe never wrote its local URL' }
+            for ($i = 0; $i -lt 30 -and -not $response; $i++) {
+              try {
+                $response = Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 5
+              } catch {
+                Start-Sleep -Seconds 1
+              }
+            }
+            if (-not $response) { throw "AplusPlayer.exe did not serve HTTP at $url" }
+            Write-Host "Smoke test OK: $url -> $($response.StatusCode)"
+          } catch {
+            if (Test-Path $logFile) {
+              Write-Host "== AplusPlayer.log =="
+              Get-Content $logFile -Tail 100
+            }
+            throw
+          } finally {
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+      - name: Package (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        # Folder (onedir) build: ship the whole folder, not just the .exe —
+        # python312.dll and the other binaries sit next to it.
+        run: >
+          Compress-Archive
+          -Path dist/desktop/AplusPlayer
+          -DestinationPath dist/desktop/AplusPlayer-windows-x86_64.zip
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aplusplayer-${{ matrix.name }}
+          path: |
+            dist/desktop/AplusPlayer-linux-x86_64.tar.gz
+            dist/desktop/AplusPlayer-windows-x86_64.zip
+            dist/desktop/*.deb
+          if-no-files-found: error
+
+  release:
+    name: Publish release assets
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Attach assets to the tag's release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

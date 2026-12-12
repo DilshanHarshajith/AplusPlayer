@@ -8,7 +8,6 @@ player/download_engine.py — this file is just the HTTP streaming,
 progress reporting, and cancellation plumbing around it.
 """
 import os
-import shutil
 import tempfile
 import time
 
@@ -16,6 +15,7 @@ from flask import Blueprint, Response, jsonify, request, session
 
 from player.api import AplusAPI, classify_lesson
 from player.download_engine import download_and_remux
+from player.ffmpeg import find_ffmpeg
 from player.session import PlaybackSession
 
 from . import store
@@ -45,18 +45,26 @@ def _resolve_session(user, lesson_id, api):
     return sess.to_data()
 
 
-@bp.route("/api/lesson/<lesson_id>/download", methods=["POST"])
+@bp.route("/api/lesson/<lesson_id>/download", methods=["GET", "POST"])
 @login_required_api
 def api_lesson_download(lesson_id):
-    """Stream a decrypted, optionally remuxed video file to the client."""
+    """Stream a decrypted, optionally remuxed video file to the client.
+
+    Both GET and POST are accepted. The web UI navigates a hidden iframe at
+    this URL so the native WebView download manager (and its "Save as"
+    dialog) handles the file, instead of buffering the whole video into a
+    JavaScript blob. That keeps multi-hundred-MB downloads off the renderer
+    heap — a hard requirement on Windows/WebView2 — while progress polling
+    still works because the server records progress independently.
+    """
     user = session.get("mobile", "anonymous")
     store.init_progress(user, lesson_id)
 
     try:
-        # Get quality parameter from request (silent: body may be absent,
-        # e.g. the course page's download buttons post no JSON at all)
+        # Get quality parameter from request. GET callers put it in the query
+        # string; POST callers may send JSON or no body at all.
         request_data = request.get_json(silent=True) or {}
-        quality = request_data.get("quality", "auto")
+        quality = request_data.get("quality") or request.args.get("quality") or "auto"
 
         api = AplusAPI(token=session["token"])
 
@@ -84,9 +92,15 @@ def api_lesson_download(lesson_id):
     temp_dir = tempfile.gettempdir()
     temp_ts = os.path.join(temp_dir, f"aplus_download_{lesson_id}.ts")
     temp_mp4 = os.path.join(temp_dir, f"aplus_download_{lesson_id}.mp4")
-    ffmpeg_available = shutil.which("ffmpeg") is not None
-    content_type = "video/mp4" if ffmpeg_available else "video/mp2t"
+    ffmpeg_available = find_ffmpeg() is not None
     file_extension = ".mp4" if ffmpeg_available else ".ts"
+    # Serve a generic binary type on purpose. pywebview's WebKitGTK backend
+    # only starts a download for MIME types the engine cannot render and
+    # calls decision.use() for everything else, so "video/mp4" would open in
+    # the hidden iframe instead of saving. All backends honour the
+    # Content-Disposition filename below, so the saved file keeps the right
+    # .mp4/.ts extension.
+    content_type = "application/octet-stream"
 
     def cleanup():
         for path in (temp_ts, temp_mp4):
