@@ -1,5 +1,9 @@
 # Aplus Player — Web UI
 
+<p align="center">
+  <img src="webapp/static/img/logo.png" alt="Aplus Player logo" width="120">
+</p>
+
 Unofficial interoperability client for **apluseducation.lk**, exposed as a
 Flask web app. Built for **personal use with your own paid account** — it
 authenticates as you, requests only what your token authorizes, and enforces

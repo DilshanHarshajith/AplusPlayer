@@ -55,6 +55,16 @@ body {
     text-decoration: none;
     font-size: 1.5rem;
     font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.nav-logo {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    display: block;
 }
 
 .nav-links {
@@ -199,6 +209,14 @@ body {
 .login-box h1 {
     margin-bottom: 0.5rem;
     color: var(--accent);
+}
+
+.login-logo {
+    display: block;
+    width: 4.5rem;
+    height: 4.5rem;
+    margin: 0 auto 1.25rem;
+    border-radius: 1rem;
 }
 
 .subtitle {
