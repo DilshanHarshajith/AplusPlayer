@@ -608,6 +608,9 @@ body {
     margin-left: auto;
     margin-right: auto;
     position: relative;
+    min-width: 320px;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .video-player {
@@ -615,7 +618,93 @@ body {
     aspect-ratio: 16 / 9;
     background: #000;
     display: block;
+    object-fit: contain;
 }
+
+/* Resizable player window */
+.video-wrapper.resizable-window {
+    transition: width 0.18s ease, max-width 0.18s ease, height 0.18s ease;
+}
+
+.video-wrapper.resizing {
+    transition: none !important;
+    user-select: none;
+}
+
+.video-wrapper .resize-handle {
+    position: absolute;
+    z-index: 20;
+    opacity: 0;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
+    touch-action: none;
+}
+
+.video-wrapper:hover .resize-handle,
+.video-wrapper.resizing .resize-handle,
+.video-wrapper:focus-within .resize-handle {
+    opacity: 1;
+}
+
+.resize-handle-n,
+.resize-handle-s {
+    left: 14px;
+    right: 14px;
+    height: 10px;
+}
+
+.resize-handle-n { top: 0; cursor: ns-resize; }
+.resize-handle-s { bottom: 0; cursor: ns-resize; }
+
+.resize-handle-e,
+.resize-handle-w {
+    top: 14px;
+    bottom: 14px;
+    width: 10px;
+}
+
+.resize-handle-e { right: 0; cursor: ew-resize; }
+.resize-handle-w { left: 0; cursor: ew-resize; }
+
+.resize-handle-ne,
+.resize-handle-nw,
+.resize-handle-se,
+.resize-handle-sw {
+    width: 18px;
+    height: 18px;
+}
+
+.resize-handle-ne { top: 0; right: 0; cursor: nesw-resize; }
+.resize-handle-nw { top: 0; left: 0; cursor: nwse-resize; }
+.resize-handle-se { right: 0; bottom: 0; cursor: nwse-resize; }
+.resize-handle-sw { left: 0; bottom: 0; cursor: nesw-resize; }
+
+.resize-handle-se::after {
+    content: '';
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 10px;
+    height: 10px;
+    border-right: 2px solid rgba(255,255,255,0.75);
+    border-bottom: 2px solid rgba(255,255,255,0.75);
+    border-bottom-right-radius: 2px;
+}
+
+.video-wrapper .resize-handle:hover {
+    background: rgba(255,255,255,0.08);
+}
+
+.video-wrapper .resize-handle-se:hover {
+    background: transparent;
+}
+
+/* When manually resized, let height drive the player */
+.video-wrapper.manual-sized .video-player {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+}
+
 
 /* Vertical speed overlay on the right side of the video (shown only while changing speed) */
 .speed-overlay {
@@ -749,6 +838,11 @@ body {
     bottom: 60px; /* keep clear of native video controls */
 }
 
+.video-wrapper:fullscreen .resize-handle,
+.video-wrapper:-webkit-full-screen .resize-handle {
+    display: none !important;
+}
+
 @media (max-width: 768px) {
     .speed-overlay {
         width: 58px;
@@ -862,6 +956,8 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
     background: rgba(255, 255, 255, 0.05);
     padding: 1rem;
     border-radius: 8px;
@@ -1446,9 +1542,29 @@ body {
         width: 100%;
     }
 
+    .video-wrapper.manual-sized {
+        width: min(100%, 100%) !important;
+        max-width: 100%;
+        height: auto;
+        min-height: 220px;
+    }
+
+    .video-wrapper.manual-sized .video-player {
+        aspect-ratio: 16 / 9;
+        height: auto;
+    }
+
     .player-controls {
         flex-direction: column;
         gap: 1rem;
+        align-items: stretch;
+    }
+
+    .player-controls .quality-control,
+    .player-controls .speed-control {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
     }
 
     .speed-control {

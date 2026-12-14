@@ -17,7 +17,7 @@
     <div id="lesson-error" class="error-message hidden"></div>
 
     <div id="player-container" class="player-container hidden">
-        <div class="video-wrapper" id="video-wrapper">
+        <div class="video-wrapper resizable-window" id="video-wrapper">
             <video id="video-player" controls autoplay class="video-player"></video>
             <div id="speed-overlay" class="speed-overlay" aria-hidden="true">
                 <div class="speed-overlay-inner">
@@ -28,6 +28,14 @@
                     <span class="speed-overlay-label">Speed</span>
                 </div>
             </div>
+            <div class="resize-handle resize-handle-n" data-resize="n" title="Drag to resize"></div>
+            <div class="resize-handle resize-handle-s" data-resize="s" title="Drag to resize"></div>
+            <div class="resize-handle resize-handle-e" data-resize="e" title="Drag to resize"></div>
+            <div class="resize-handle resize-handle-w" data-resize="w" title="Drag to resize"></div>
+            <div class="resize-handle resize-handle-ne" data-resize="ne" title="Drag to resize"></div>
+            <div class="resize-handle resize-handle-nw" data-resize="nw" title="Drag to resize"></div>
+            <div class="resize-handle resize-handle-se" data-resize="se" title="Drag to resize"></div>
+            <div class="resize-handle resize-handle-sw" data-resize="sw" title="Drag to resize"></div>
         </div>
 
         <div class="player-controls">
@@ -471,6 +479,132 @@ function applyQuality() {
     }
 }
 
+const PLAYER_SIZE_KEY = 'aplus_player_size_v1';
+
+function getStoredPlayerSize() {
+    try { return JSON.parse(localStorage.getItem(PLAYER_SIZE_KEY) || 'null'); } catch (_) { return null; }
+}
+
+function storePlayerSize(state) {
+    try { localStorage.setItem(PLAYER_SIZE_KEY, JSON.stringify(state)); } catch (_) {}
+}
+
+function setupPlayerResize() {
+    const wrapper = document.getElementById('video-wrapper');
+    const container = document.getElementById('player-container');
+    if (!wrapper || !container) return;
+
+    const minWidth = 320;
+    const minHeight = 180;
+
+    function applyManualSize(widthPx, heightPx) {
+        const parent = wrapper.parentElement;
+        const parentWidth = parent ? parent.clientWidth : window.innerWidth;
+        const maxW = Math.max(minWidth, parentWidth);
+        const w = Math.min(maxW, Math.max(minWidth, Math.round(widthPx)));
+        const h = Math.max(minHeight, Math.round(heightPx));
+        wrapper.classList.add('manual-sized');
+        wrapper.style.width = w + 'px';
+        wrapper.style.height = h + 'px';
+        wrapper.style.maxWidth = '100%';
+        storePlayerSize({ mode: 'manual', width: w, height: h });
+    }
+
+    function clearManualSize() {
+        wrapper.classList.remove('manual-sized');
+        wrapper.style.width = '';
+        wrapper.style.height = '';
+        wrapper.style.maxWidth = '';
+        try { localStorage.removeItem(PLAYER_SIZE_KEY); } catch (_) {}
+    }
+
+    // Restore saved size
+    const saved = getStoredPlayerSize();
+    if (saved && saved.mode === 'manual' && saved.width && saved.height) {
+        requestAnimationFrame(() => applyManualSize(saved.width, saved.height));
+    } else {
+        clearManualSize();
+    }
+
+    // Drag-to-resize
+    let drag = null;
+    function onPointerDown(e) {
+        const handle = e.target.closest('.resize-handle');
+        if (!handle || !wrapper.contains(handle)) return;
+        if (e.button !== 0) return;
+        // ignore when fullscreen
+        if (document.fullscreenElement || document.webkitFullscreenElement) return;
+        e.preventDefault();
+
+        const rect = wrapper.getBoundingClientRect();
+        drag = {
+            dir: handle.dataset.resize,
+            startX: e.clientX,
+            startY: e.clientY,
+            startW: rect.width,
+            startH: rect.height,
+            pointerId: e.pointerId
+        };
+        wrapper.classList.add('resizing');
+        wrapper.classList.add('manual-sized');
+        if (wrapper.setPointerCapture) {
+            try { wrapper.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        wrapper.style.width = rect.width + 'px';
+        wrapper.style.height = rect.height + 'px';
+        wrapper.style.maxWidth = '100%';
+    }
+
+    function onPointerMove(e) {
+        if (!drag) return;
+        const dx = e.clientX - drag.startX;
+        const dy = e.clientY - drag.startY;
+        let newW = drag.startW;
+        let newH = drag.startH;
+        const dir = drag.dir;
+
+        if (dir.includes('e')) newW = drag.startW + dx;
+        if (dir.includes('w')) newW = drag.startW - dx;
+        if (dir.includes('s')) newH = drag.startH + dy;
+        if (dir.includes('n')) newH = drag.startH - dy;
+
+        const parent = wrapper.parentElement;
+        const parentWidth = parent ? parent.clientWidth : window.innerWidth;
+        newW = Math.min(Math.max(minWidth, newW), Math.max(minWidth, parentWidth));
+        newH = Math.max(minHeight, newH);
+
+        wrapper.style.width = Math.round(newW) + 'px';
+        wrapper.style.height = Math.round(newH) + 'px';
+    }
+
+    function onPointerUp(e) {
+        if (!drag) return;
+        wrapper.classList.remove('resizing');
+        try { if (wrapper.releasePointerCapture) wrapper.releasePointerCapture(drag.pointerId); } catch (_) {}
+        const rect = wrapper.getBoundingClientRect();
+        drag = null;
+        applyManualSize(rect.width, rect.height);
+    }
+
+    wrapper.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+
+    // Double-click a resize edge/corner to reset to default size.
+    wrapper.addEventListener('dblclick', (e) => {
+        if (e.target.closest('.resize-handle')) clearManualSize();
+    });
+
+    // Re-clamp manual size on window resize
+    window.addEventListener('resize', () => {
+        const savedNow = getStoredPlayerSize();
+        if (savedNow && savedNow.mode === 'manual' && savedNow.width && savedNow.height) {
+            applyManualSize(savedNow.width, savedNow.height);
+        }
+    });
+}
+
 function setupSpeedControl() {
     const video = document.getElementById('video-player');
     const slider = document.getElementById('speed-slider');
@@ -668,6 +802,7 @@ function initializePlayer() {
     setupSpeedControl();
     setupResumePlayback();
     setupKeyboardControls();
+    setupPlayerResize();
 }
 
 function setupQualityMonitoring(hls) {
