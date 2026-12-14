@@ -607,12 +607,164 @@ body {
     width: 80%;
     margin-left: auto;
     margin-right: auto;
+    position: relative;
 }
 
 .video-player {
     width: 100%;
     aspect-ratio: 16 / 9;
     background: #000;
+    display: block;
+}
+
+/* Vertical speed overlay on the right side of the video (shown only while changing speed) */
+.speed-overlay {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 5;
+}
+
+.speed-overlay.visible {
+    opacity: 1;
+}
+
+
+
+.speed-overlay-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #fff;
+}
+
+.speed-overlay-value {
+    font-size: 0.85rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    min-width: 3.5em;
+    text-align: center;
+}
+
+.speed-overlay-label {
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.8);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.speed-overlay-slider-wrap {
+    width: 28px;
+    height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: visible;
+}
+
+.speed-overlay-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 180px;
+    min-width: 180px;
+    height: 28px;
+    transform: rotate(-90deg);
+    transform-origin: center;
+    margin: 0;
+    background: transparent;
+    accent-color: #ffffff;
+    cursor: default;
+    pointer-events: none;
+}
+
+.speed-overlay-slider::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.35);
+}
+
+.speed-overlay-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #ffffff;
+    margin-top: -5px;
+}
+
+.speed-overlay-slider::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.35);
+}
+
+.speed-overlay-slider::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: none;
+    border-radius: 50%;
+    background: #ffffff;
+}
+
+/* Fullscreen: make the wrapper fill the screen and keep overlay usable */
+.video-wrapper:fullscreen,
+.video-wrapper:-webkit-full-screen {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.video-wrapper:fullscreen .video-player,
+.video-wrapper:-webkit-full-screen .video-player {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    aspect-ratio: auto;
+}
+
+.video-wrapper:fullscreen .speed-overlay,
+.video-wrapper:-webkit-full-screen .speed-overlay {
+    bottom: 60px; /* keep clear of native video controls */
+}
+
+@media (max-width: 768px) {
+    .speed-overlay {
+        width: 58px;
+    }
+    .speed-overlay-slider-wrap {
+        width: 24px;
+        height: 130px;
+    }
+    .speed-overlay-slider {
+        width: 130px;
+        min-width: 130px;
+        height: 24px;
+    }
+    .speed-overlay-inner {
+        padding: 10px 6px;
+    }
 }
 
 /* File viewer (PDFs, documents, images — non-video lessons) */
